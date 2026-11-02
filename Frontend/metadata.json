@@ -1,0 +1,6 @@
+{
+  "name": "Mantenimiento Inteligente - CMMS Yarumal",
+  "description": "Prototipo preliminar interactivo para la gestión y priorización del mantenimiento de equipos en pymes de Yarumal, Antioquia.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
