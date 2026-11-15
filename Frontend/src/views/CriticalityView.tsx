@@ -14,14 +14,27 @@ import { CriticalityLevel } from '../types';
 import { AcademicDisclaimer } from '../components/AcademicDisclaimer';
 
 export const CriticalityView: React.FC = () => {
-  const { assets, navigateToLifeSheet } = useMaintenance();
+  const {
+    assets,
+    criticalityAssessments,
+    addCriticalityAssessment,
+    updateAsset,
+    navigateToLifeSheet,
+  } = useMaintenance();
 
   // Interactive Demonstration Simulator State
-  const [selectedAssetForSim, setSelectedAssetForSim] = useState<string>(assets[0]?.id || '');
+  const [selectedAssetForSim, setSelectedAssetForSim] = useState<string>('');
+
+  const selectedAssetId =
+    assets.some((asset) => asset.id === selectedAssetForSim)
+      ? selectedAssetForSim
+      : assets[0]?.id || '';
   const [impactScore, setImpactScore] = useState<number>(4);
   const [safetyScore, setSafetyScore] = useState<number>(3);
   const [frequencyScore, setFrequencyScore] = useState<number>(3);
   const [downtimeScore, setDowntimeScore] = useState<number>(4);
+  const [isSavingAssessment, setIsSavingAssessment] = useState(false);
+  const [isUpdatingCriticality, setIsUpdatingCriticality] = useState(false);
 
   // Demonstration Weighted Formulation:
   // Score total = (Impact * 0.35) + (Safety * 0.30) + (Downtime * 0.20) + (Frequency * 0.15)
@@ -48,6 +61,96 @@ export const CriticalityView: React.FC = () => {
     responseWindow = 'Atención en cronograma semanal (< 7 días)';
     levelColor = 'text-sky-700 bg-sky-50 border-sky-200';
   }
+
+  const handleSaveAssessment = async () => {
+  if (!selectedAssetId || isSavingAssessment) {
+    return;
+  }
+
+  setIsSavingAssessment(true);
+
+  try {
+    await addCriticalityAssessment({
+      assetId: selectedAssetId,
+      operationalImpact: impactScore,
+      safetyRisk: safetyScore,
+      failureFrequency: frequencyScore,
+      downtimeConsequence: downtimeScore,
+      notes: 'Evaluación realizada desde el módulo de criticidad.',
+    });
+  } catch (error) {
+    // El contexto ya muestra la notificación de error.
+    console.error('Error al guardar la evaluación de criticidad:', error);
+  } finally {
+    setIsSavingAssessment(false);
+  }
+
+};
+
+  const selectedAssetAssessments = criticalityAssessments
+  .filter((assessment) => assessment.assetId === selectedAssetId)
+  .sort(
+    (a, b) =>
+      new Date(b.assessedAt).getTime() -
+      new Date(a.assessedAt).getTime()
+  );
+
+  const latestAssessment = selectedAssetAssessments[0];
+
+const assessedCriticalityLevel: CriticalityLevel | null =
+  latestAssessment
+    ? latestAssessment.score >= 75
+      ? 'Crítica'
+      : latestAssessment.score >= 50
+        ? 'Alta'
+        : latestAssessment.score >= 25
+          ? 'Media'
+          : 'Baja'
+    : null;
+
+const selectedAsset = assets.find(
+  (asset) => asset.id === selectedAssetId
+);
+
+const criticalityMismatch =
+  selectedAsset &&
+  assessedCriticalityLevel &&
+  selectedAsset.criticality !== assessedCriticalityLevel;
+
+const handleApplyCriticality = async () => {
+  if (
+    !selectedAsset ||
+    !assessedCriticalityLevel ||
+    !criticalityMismatch ||
+    isUpdatingCriticality
+  ) {
+    return;
+  }
+
+  const confirmed = window.confirm(
+    `¿Desea actualizar la criticidad del equipo ${selectedAsset.code} ` +
+    `de "${selectedAsset.criticality}" a "${assessedCriticalityLevel}"?`
+  );
+
+  if (!confirmed) {
+    return;
+  }
+
+  setIsUpdatingCriticality(true);
+
+  try {
+    await updateAsset(selectedAsset.id, {
+      criticality: assessedCriticalityLevel,
+    });
+  } catch (error) {
+    console.error(
+      'Error al actualizar la clasificación del activo:',
+      error
+    );
+  } finally {
+    setIsUpdatingCriticality(false);
+  }
+};
 
   // Assets grouped by criticality
   const criticalAssets = assets.filter((a) => a.criticality === 'Crítica');
@@ -159,6 +262,38 @@ export const CriticalityView: React.FC = () => {
             Calibración de prueba en tiempo real
           </span>
         </div>
+
+      {/* Selección del equipo que se evaluará */}
+<div className="space-y-2">
+  <label
+    htmlFor="criticality-asset"
+    className="block text-xs font-semibold text-slate-700"
+  >
+    Equipo que se desea evaluar
+  </label>
+
+  <select
+    id="criticality-asset"
+    value={selectedAssetId}
+    onChange={(e) => setSelectedAssetForSim(e.target.value)}
+    disabled={assets.length === 0}
+    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500"
+  >
+    {assets.length === 0 ? (
+      <option value="">No hay equipos registrados</option>
+    ) : (
+      assets.map((asset) => (
+        <option key={asset.id} value={asset.id}>
+          {asset.code} - {asset.name}
+        </option>
+      ))
+    )}
+  </select>
+
+  <p className="text-xs text-slate-500">
+    Seleccione un equipo registrado para asociarle la evaluación de criticidad.
+  </p>
+</div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
           {/* Sliders Area (8 cols) */}
@@ -295,6 +430,129 @@ export const CriticalityView: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Registro de evaluación en PostgreSQL */}
+<div className="bg-white rounded-lg border border-slate-200 p-4 space-y-2">
+  <button
+    type="button"
+    onClick={handleSaveAssessment}
+    disabled={!selectedAssetId || isSavingAssessment}
+    className="w-full sm:w-auto px-5 py-2.5 rounded-lg bg-teal-600 text-white text-sm font-semibold hover:bg-teal-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+  >
+    {isSavingAssessment
+      ? 'Guardando evaluación...'
+      : 'Guardar evaluación de criticidad'}
+  </button>
+
+  <p className="text-xs text-slate-500">
+    La evaluación se almacenará en PostgreSQL. El puntaje definitivo
+    será calculado por Django. Esta acción no modifica automáticamente
+    la clasificación del activo.
+  </p>
+</div>
+
+      {/* Historial de evaluaciones de criticidad */}
+<div className="bg-white rounded-lg border border-slate-200 p-5 space-y-4">
+  <div>
+    <h3 className="text-sm font-bold text-slate-900">
+      Historial de Evaluaciones de Criticidad
+    </h3>
+    <p className="text-xs text-slate-500 mt-1">
+      Evaluaciones registradas en PostgreSQL para el equipo seleccionado.
+    </p>
+  </div>
+
+  {selectedAssetAssessments.length === 0 ? (
+    <p className="text-sm text-slate-500">
+      Este equipo todavía no tiene evaluaciones registradas.
+    </p>
+  ) : (
+    <div className="overflow-x-auto">
+      <table className="w-full text-left text-xs">
+        <thead className="bg-slate-50 text-slate-600">
+          <tr>
+            <th className="p-3">Fecha</th>
+            <th className="p-3">Impacto</th>
+            <th className="p-3">Seguridad</th>
+            <th className="p-3">Frecuencia</th>
+            <th className="p-3">Parada</th>
+            <th className="p-3">Puntaje</th>
+          </tr>
+        </thead>
+        <tbody>
+          {selectedAssetAssessments.map((assessment) => (
+            <tr key={assessment.id} className="border-t border-slate-100">
+              <td className="p-3">
+                {new Date(assessment.assessedAt).toLocaleString('es-CO')}
+              </td>
+              <td className="p-3">{assessment.operationalImpact}/5</td>
+              <td className="p-3">{assessment.safetyRisk}/5</td>
+              <td className="p-3">{assessment.failureFrequency}/5</td>
+              <td className="p-3">{assessment.downtimeConsequence}/5</td>
+              <td className="p-3 font-bold text-teal-700">
+                {assessment.score.toFixed(2)}/100
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )}
+</div>
+
+       {/* Comparación entre clasificación registrada y evaluación */}
+{selectedAsset && latestAssessment && assessedCriticalityLevel && (
+  <div className="bg-white rounded-lg border border-slate-200 p-5 space-y-3">
+    <h3 className="text-sm font-bold text-slate-900">
+      Comparación de Criticidad del Equipo
+    </h3>
+
+    <p className="text-xs text-slate-600">
+      Equipo: {selectedAsset.code} - {selectedAsset.name}
+    </p>
+
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="bg-slate-50 rounded-lg p-3">
+        <p className="text-xs text-slate-500">
+          Clasificación registrada en el inventario
+        </p>
+        <p className="text-lg font-bold text-slate-900">
+          {selectedAsset.criticality}
+        </p>
+      </div>
+
+      <div className="bg-teal-50 rounded-lg p-3">
+        <p className="text-xs text-teal-700">
+          Resultado de la última evaluación
+        </p>
+        <p className="text-lg font-bold text-teal-900">
+          {assessedCriticalityLevel}
+        </p>
+        <p className="text-xs text-teal-700">
+          Puntaje: {latestAssessment.score.toFixed(2)}/100
+        </p>
+      </div>
+    </div>
+
+    <p className="text-xs text-slate-600">
+      {criticalityMismatch
+        ? 'La evaluación sugiere revisar la clasificación registrada del equipo. La actualización requiere una decisión explícita.'
+        : 'La clasificación registrada coincide con la última evaluación disponible.'}
+      {criticalityMismatch && (
+  <button
+    type="button"
+    onClick={handleApplyCriticality}
+    disabled={isUpdatingCriticality}
+    className="px-4 py-2.5 rounded-lg bg-teal-600 text-white text-xs font-semibold hover:bg-teal-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+  >
+    {isUpdatingCriticality
+      ? 'Actualizando clasificación...'
+      : 'Aplicar clasificación recomendada'}
+  </button>
+)}
+    </p>
+  </div>
+)}
 
       {/* Equipment Grouped by Criticality Matrix */}
       <div className="bg-white rounded-lg border border-slate-200 p-5 space-y-4">

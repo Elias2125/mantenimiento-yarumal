@@ -86,6 +86,14 @@ export interface CriticalityFactorWeights {
   downtimeConsequence: number; // 1 to 5
 }
 
+export interface CriticalityAssessment extends CriticalityFactorWeights {
+  id: string;
+  assetId: string;
+  score: number;
+  assessedAt: string;
+  notes: string;
+}
+
 export interface NotificationMessage {
   id: string;
   text: string;

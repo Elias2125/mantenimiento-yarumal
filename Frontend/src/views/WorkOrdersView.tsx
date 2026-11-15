@@ -41,6 +41,7 @@ export const WorkOrdersView: React.FC<WorkOrdersViewProps> = ({
   const [statusFilter, setStatusFilter] = useState<string>('Todos');
   const [priorityFilter, setPriorityFilter] = useState<string>('Todas');
   const [typeFilter, setTypeFilter] = useState<string>('Todos');
+  const [isSavingOrder, setIsSavingOrder] = useState(false);
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(initialNewOrderModalOpen);
@@ -58,31 +59,52 @@ export const WorkOrdersView: React.FC<WorkOrdersViewProps> = ({
   const [validationError, setValidationError] = useState('');
 
   const handleOpenModal = () => {
-    setFormAssetId(assets[0]?.id || '');
-    setFormDescription('');
-    setFormType('Preventivo');
-    setFormPriority('Media');
-    setFormAssignedRole(ROLES_LIST[0]);
-    setFormEstDuration('2.0');
-    setValidationError('');
-    setIsModalOpen(true);
-  };
+  const initialAsset = assets[0];
 
-  const handleSubmitOrder = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!formDescription.trim()) {
-      setValidationError('La descripción de la orden es obligatoria.');
-      return;
-    }
-    if (!formAssetId) {
-      setValidationError('Debes seleccionar un activo asociado.');
-      return;
-    }
+  setFormAssetId(initialAsset?.id || '');
+  setFormDescription('');
+  setFormType('Preventivo');
 
-    const nextCount = workOrders.length + 1;
-    const code = `OT-2024-${nextCount.toString().padStart(3, '0')}`;
+  // Regla preliminar: sugerir prioridad según criticidad.
+  setFormPriority(initialAsset?.criticality || 'Media');
 
-    addWorkOrder({
+  setFormAssignedRole(ROLES_LIST[0]);
+  setFormEstDuration('2.0');
+  setValidationError('');
+  setIsModalOpen(true);
+};
+
+  const handleSubmitOrder = async (e: React.FormEvent) => {
+  e.preventDefault();
+
+  if (isSavingOrder) {
+    return;
+  }
+
+  if (!formDescription.trim()) {
+    setValidationError('La descripción de la orden es obligatoria.');
+    return;
+  }
+
+  if (!formAssetId) {
+    setValidationError('Debes seleccionar un activo asociado.');
+    return;
+  }
+
+  const nextCount = workOrders.length + 1;
+  const year = new Date().getFullYear();
+const uniquePart = crypto.randomUUID()
+  .replace(/-/g, '')
+  .slice(0, 8)
+  .toUpperCase();
+
+const code = `OT-${year}-${uniquePart}`;
+
+  setValidationError('');
+  setIsSavingOrder(true);
+
+  try {
+    await addWorkOrder({
       code,
       assetId: formAssetId,
       maintenanceType: formType,
@@ -95,7 +117,18 @@ export const WorkOrdersView: React.FC<WorkOrdersViewProps> = ({
     });
 
     setIsModalOpen(false);
-  };
+  } catch (error) {
+    setValidationError(
+      error instanceof Error
+        ? `No se pudo guardar la orden: ${error.message}`
+        : 'No se pudo guardar la orden. Inténtalo nuevamente.'
+    );
+
+  } finally {
+    setIsSavingOrder(false);
+  }
+};
+
 
   // Filter orders
   const filteredOrders = workOrders.filter((order) => {
@@ -389,7 +422,15 @@ export const WorkOrdersView: React.FC<WorkOrdersViewProps> = ({
                 </label>
                 <select
                   value={formAssetId}
-                  onChange={(e) => setFormAssetId(e.target.value)}
+                  onChange={(e) => {
+		  const assetId = e.target.value;
+                  const selectedAsset = assets.find(
+                    (asset) => asset.id === assetId
+                  );
+
+  setFormAssetId(assetId);
+  setFormPriority(selectedAsset?.criticality || 'Media');
+}}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded focus:outline-none focus:ring-1 focus:ring-teal-600"
                 >
                   {assets.map((a) => (
@@ -502,12 +543,19 @@ export const WorkOrdersView: React.FC<WorkOrdersViewProps> = ({
                   Cancelar
                 </button>
                 <button
-                  type="submit"
-                  className="flex items-center gap-1.5 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white font-medium rounded transition-colors shadow-xs"
-                >
-                  <Check className="w-3.5 h-3.5" />
-                  <span>Crear Orden</span>
-                </button>
+  type="submit"
+  disabled={isSavingOrder}
+  className={`flex items-center gap-1.5 px-4 py-2 text-white font-medium rounded transition-colors shadow-xs ${
+    isSavingOrder
+      ? 'bg-slate-400 cursor-not-allowed opacity-70'
+      : 'bg-teal-600 hover:bg-teal-700'
+  }`}
+>
+  <Check className="w-3.5 h-3.5" />
+  <span>
+    {isSavingOrder ? 'Guardando...' : 'Crear Orden'}
+  </span>
+</button>
               </div>
             </form>
           </div>

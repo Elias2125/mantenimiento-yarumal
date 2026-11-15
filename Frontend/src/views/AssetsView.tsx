@@ -23,7 +23,7 @@ interface AssetsViewProps {
 }
 
 export const AssetsView: React.FC<AssetsViewProps> = () => {
-  const { assets, addAsset, navigateToLifeSheet } = useMaintenance();
+  const { assets, assetsLoading, addAsset, navigateToLifeSheet } = useMaintenance();
 
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('Todas');
@@ -42,6 +42,7 @@ export const AssetsView: React.FC<AssetsViewProps> = () => {
   const [formStatus, setFormStatus] = useState<AssetStatus>('Operativo');
   const [formObservations, setFormObservations] = useState('');
   const [validationError, setValidationError] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
 
   // Suggested code generation
   const handleOpenNewModal = () => {
@@ -59,22 +60,32 @@ export const AssetsView: React.FC<AssetsViewProps> = () => {
     setIsModalOpen(true);
   };
 
-  const handleSaveAsset = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!formCode.trim()) {
-      setValidationError('El código del activo es obligatorio.');
-      return;
-    }
-    if (!formName.trim()) {
-      setValidationError('El nombre del equipo es obligatorio.');
-      return;
-    }
-    if (!formInternalLocation.trim()) {
-      setValidationError('La ubicación interna es obligatoria.');
-      return;
-    }
 
-    addAsset({
+const handleSaveAsset = async (e: React.FormEvent) => {
+  e.preventDefault();
+
+  if (isSaving) return;
+
+  if (!formCode.trim()) {
+    setValidationError('El código del activo es obligatorio.');
+    return;
+  }
+
+  if (!formName.trim()) {
+    setValidationError('El nombre del equipo es obligatorio.');
+    return;
+  }
+
+  if (!formInternalLocation.trim()) {
+    setValidationError('La ubicación interna es obligatoria.');
+    return;
+  }
+
+  setIsSaving(true);
+  setValidationError('');
+
+  try {
+    await addAsset({
       code: formCode.trim().toUpperCase(),
       name: formName.trim(),
       category: formCategory,
@@ -92,7 +103,17 @@ export const AssetsView: React.FC<AssetsViewProps> = () => {
     });
 
     setIsModalOpen(false);
-  };
+  } catch (error) {
+    setValidationError(
+      error instanceof Error
+        ? error.message
+        : 'No fue posible registrar el activo.'
+    );
+  } finally {
+    setIsSaving(false);
+  }
+};
+
 
   // Filtered Assets
   const filteredAssets = useMemo(() => {
@@ -256,7 +277,13 @@ export const AssetsView: React.FC<AssetsViewProps> = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredAssets.length === 0 ? (
+              {assetsLoading ? (
+                <tr>
+                  <td colSpan={7} className="py-12 text-center text-slate-500">
+                    Consultando activos en la base de datos...
+                  </td>
+                </tr>
+              ) : filteredAssets.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-slate-500">
                     <Building className="w-8 h-8 text-slate-300 mx-auto mb-2" />
@@ -526,17 +553,19 @@ export const AssetsView: React.FC<AssetsViewProps> = () => {
               <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-3">
                 <button
                   type="button"
-                  onClick={() => setIsModalOpen(false)}
+                  onClick={() => !isSaving && setIsModalOpen(false)}
+                  disabled={isSaving}
                   className="px-3.5 py-2 text-slate-600 hover:text-slate-800 font-medium hover:bg-slate-100 rounded transition-colors"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="flex items-center gap-1.5 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white font-medium rounded transition-colors shadow-xs"
+                  disabled={isSaving}
+                  className="flex items-center gap-1.5 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white font-medium rounded transition-colors shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Check className="w-3.5 h-3.5" />
-                  <span>Guardar Activo</span>
+                  <span>{isSaving ? 'Guardando...' : 'Guardar Activo'}</span>
                 </button>
               </div>
             </form>

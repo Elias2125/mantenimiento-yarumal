@@ -278,31 +278,47 @@ export const LifeSheetView: React.FC<LifeSheetViewProps> = ({
               </h3>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="bg-slate-50 p-3 rounded border border-slate-100">
-                <span className="text-[11px] text-slate-500 block">Periodo Programado</span>
-                <span className="text-xl font-bold font-mono text-slate-900 mt-1 block">
-                  {currentAsset.operationalHoursTotal} h
-                </span>
-                <span className="text-[10px] text-slate-400">Tiempo total planificado</span>
-              </div>
 
-              <div className="bg-slate-50 p-3 rounded border border-slate-100">
-                <span className="text-[11px] text-slate-500 block">Tiempo de Parada</span>
-                <span className="text-xl font-bold font-mono text-rose-700 mt-1 block">
-                  {currentAsset.downtimeHoursTotal} h
-                </span>
-                <span className="text-[10px] text-slate-400">Por fallas e indisponibilidad</span>
-              </div>
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+  {/* Horas de operación acumuladas */}
+  <div className="bg-slate-50 p-3 rounded border border-slate-100">
+    <span className="text-[11px] text-slate-500 block">
+      Horas de Operación
+    </span>
+    <span className="text-xl font-bold font-mono text-slate-900 mt-1 block">
+      {currentAsset.operationalHoursTotal.toLocaleString('es-CO')} h
+    </span>
+    <span className="text-[10px] text-slate-400">
+      Operación acumulada registrada
+    </span>
+  </div>
 
-              <div className="bg-slate-50 p-3 rounded border border-slate-100">
-                <span className="text-[11px] text-slate-500 block">Tiempo Efectivo de Operación</span>
-                <span className="text-xl font-bold font-mono text-teal-700 mt-1 block">
-                  {currentAsset.operationalHoursTotal - currentAsset.downtimeHoursTotal} h
-                </span>
-                <span className="text-[10px] text-slate-400">Programado − Parada</span>
-              </div>
-            </div>
+  {/* Horas de parada acumuladas */}
+  <div className="bg-slate-50 p-3 rounded border border-slate-100">
+    <span className="text-[11px] text-slate-500 block">
+      Horas de Parada
+    </span>
+    <span className="text-xl font-bold font-mono text-rose-700 mt-1 block">
+      {currentAsset.downtimeHoursTotal.toLocaleString('es-CO')} h
+    </span>
+    <span className="text-[10px] text-slate-400">
+      Parada acumulada registrada
+    </span>
+  </div>
+
+  {/* Periodo de observación pendiente */}
+  <div className="bg-slate-50 p-3 rounded border border-slate-100">
+    <span className="text-[11px] text-slate-500 block">
+      Periodo de Observación
+    </span>
+    <span className="text-base font-bold text-teal-700 mt-1 block">
+      No definido
+    </span>
+    <span className="text-[10px] text-slate-400">
+      Requiere fechas y horas del mismo periodo
+    </span>
+  </div>
+</div>
 
             <div>
               <h4 className="text-xs font-semibold text-slate-700 mb-1">

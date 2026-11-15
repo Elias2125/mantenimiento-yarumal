@@ -43,7 +43,7 @@ export const KpiAnalyticsView: React.FC = () => {
   );
 
   // Parameter 1: Periodo Programado (Tiempo total planificado de planta/equipo)
-  const scheduledPeriodHours = targetAssets.reduce(
+  const operationalHours = targetAssets.reduce(
     (sum, a) => sum + (a.operationalHoursTotal || 0),
     0
   );
@@ -55,7 +55,7 @@ export const KpiAnalyticsView: React.FC = () => {
   );
 
   // Parameter 3: Tiempo Efectivo de Operación = Periodo Programado - Tiempo de Parada
-  const effectiveOperatingHours = Math.max(0, scheduledPeriodHours - downtimeHours);
+
 
   // Parameter 4: Número de fallas registradas
   const failureCount = failures.length;
@@ -72,50 +72,58 @@ export const KpiAnalyticsView: React.FC = () => {
   let mttrFormulaDetail = '';
   let mttrValue: number | null = null;
 
-  if (failureCount > 0 && totalRepairHours > 0) {
-    mttrValue = totalRepairHours / failureCount;
-    mttrDisplay = `${mttrValue % 1 === 0 ? mttrValue.toFixed(0) : mttrValue.toFixed(1).replace('.', ',')} horas`;
-    mttrFormulaDetail = `MTTR = ${totalRepairHours} h / ${failureCount} fallas = ${mttrValue % 1 === 0 ? mttrValue.toFixed(0) : mttrValue.toFixed(1)} h`;
-  }
+if (failuresWithRepairTime.length > 0 && totalRepairHours > 0) {
+  mttrValue = totalRepairHours / failuresWithRepairTime.length;
 
-  // 2. MTBF: Tiempo Medio Entre Fallas
-  // MTBF = Tiempo efectivo de operación / Número de fallas
-  let mtbfDisplay = 'Información insuficiente para el cálculo';
-  let mtbfFormulaDetail = '';
-  let mtbfValue: number | null = null;
+  mttrDisplay = `${mttrValue % 1 === 0 ? mttrValue.toFixed(0) : mttrValue.toFixed(1).replace('.', ',')} horas`;
 
-  if (failureCount > 0 && effectiveOperatingHours > 0) {
-    mtbfValue = effectiveOperatingHours / failureCount;
-    // Format 6879.5 as 6.879,5 h (aprox. 6.880 h)
-    const formattedNum = mtbfValue.toLocaleString('es-CO', {
-      minimumFractionDigits: 1,
-      maximumFractionDigits: 1,
-    });
-    const roundedNum = Math.round(mtbfValue).toLocaleString('es-CO');
-    mtbfDisplay = `${formattedNum} h (aprox. ${roundedNum} h)`;
-    mtbfFormulaDetail = `MTBF = ${effectiveOperatingHours.toLocaleString('es-CO')} h / ${failureCount} fallas = ${formattedNum} h`;
-  }
+  mttrFormulaDetail = `MTTR = ${totalRepairHours} h / ${failuresWithRepairTime.length} fallas con tiempo registrado = ${
+    mttrValue % 1 === 0 ? mttrValue.toFixed(0) : mttrValue.toFixed(1)
+  } h`;
+}
 
-  // 3. Disponibilidad Operacional (%)
-  // Disponibilidad = (Periodo programado − Tiempo de parada) / Periodo programado × 100
-  let availabilityDisplay = 'Información insuficiente para el cálculo';
-  let availabilityFormulaDetail = '';
-  let availabilityValue: number | null = null;
+  // 2. MTBF: requiere horas de operación y fallas
+// correspondientes a un mismo periodo de observación.
+const mtbfValue: number | null = null;
+const mtbfDisplay = 'Información insuficiente para el cálculo';
+const mtbfFormulaDetail = '';
 
-  if (scheduledPeriodHours > 0 && downtimeHours >= 0) {
-    availabilityValue = ((scheduledPeriodHours - downtimeHours) / scheduledPeriodHours) * 100;
-    availabilityDisplay = `${availabilityValue.toFixed(2).replace('.', ',')}%`;
-    availabilityFormulaDetail = `Disponibilidad = (${scheduledPeriodHours.toLocaleString('es-CO')} h − ${downtimeHours.toLocaleString('es-CO')} h) / ${scheduledPeriodHours.toLocaleString('es-CO')} h × 100 = ${availabilityValue.toFixed(2)}%`;
-  }
+// 3. Disponibilidad: requiere horas programadas y
+// horas de parada correspondientes al mismo periodo.
+const availabilityValue: number | null = null;
+const availabilityDisplay = 'Información insuficiente para el cálculo';
+const availabilityFormulaDetail = '';
 
-  // Chart: Monthly Failures (Demo aggregation by month)
-  const monthlyFailuresData = [
-    { label: 'Mayo', value: 1, color: '#0d9488' },
-    { label: 'Junio', value: 2, color: '#0d9488' },
-    { label: 'Julio', value: 1, color: '#0d9488' },
-    { label: 'Agosto', value: 2, color: '#0d9488' },
-    { label: 'Septiembre', value: failureCount > 0 ? failureCount : 4, color: '#e11d48' },
-  ];
+  // Fallas mensuales obtenidas de los eventos registrados
+const monthlyFailuresData = Array.from({ length: 6 }, (_, index) => {
+  const today = new Date();
+
+  const monthDate = new Date(
+    today.getFullYear(),
+    today.getMonth() - (5 - index),
+    1
+  );
+
+  const year = monthDate.getFullYear();
+  const month = String(monthDate.getMonth() + 1).padStart(2, '0');
+
+  const monthKey = `${year}-${month}`;
+
+  const monthlyCount = failures.filter(
+    (event) => event.date.startsWith(monthKey)
+  ).length;
+
+  const monthLabel = monthDate.toLocaleDateString('es-CO', {
+    month: 'short',
+    year: '2-digit',
+  });
+
+  return {
+    label: monthLabel,
+    value: monthlyCount,
+    color: index === 5 ? '#e11d48' : '#0d9488',
+  };
+});
 
   // Chart: Preventivo vs Correctivo vs Inspección / basada en condición
   const preventivesCount = targetOrders.filter(
@@ -175,7 +183,7 @@ export const KpiAnalyticsView: React.FC = () => {
             </h2>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            Simulación de fórmulas estándar para evaluación académica en pymes de Yarumal
+            Seguimiento de fallas, mantenimiento e indicadores de confiabilidad de equipos
           </p>
         </div>
 
@@ -190,7 +198,9 @@ export const KpiAnalyticsView: React.FC = () => {
             onChange={(e) => setSelectedAssetFilter(e.target.value)}
             className="px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded text-slate-800 font-medium focus:outline-none focus:ring-1 focus:ring-teal-600"
           >
-            <option value="all">Consolidado General (Toda la Planta · 8 Activos)</option>
+            <option value="all">
+             Consolidado General (Todos los activos · {assets.length})
+            </option>
             {assets.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.code} — {a.name}
@@ -220,7 +230,7 @@ export const KpiAnalyticsView: React.FC = () => {
             </div>
             <div className="mt-1 flex items-baseline gap-1">
               <span className="text-xl font-bold font-mono text-slate-900 tabular-nums">
-                {scheduledPeriodHours.toLocaleString('es-CO')}
+                {operationalHours.toLocaleString('es-CO')}
               </span>
               <span className="text-xs text-slate-500">h</span>
             </div>
@@ -254,12 +264,11 @@ export const KpiAnalyticsView: React.FC = () => {
             </div>
             <div className="mt-1 flex items-baseline gap-1">
               <span className="text-xl font-bold font-mono text-teal-800 tabular-nums">
-                {effectiveOperatingHours.toLocaleString('es-CO')}
+                {'No definido'}
               </span>
-              <span className="text-xs text-teal-700">h</span>
             </div>
             <span className="text-[10px] text-slate-500 block mt-0.5">
-              Programado − Parada
+              Requiere fechas y horas del mismo periodo
             </span>
           </div>
 
@@ -446,7 +455,7 @@ export const KpiAnalyticsView: React.FC = () => {
               Fallas Registradas por Periodo
             </h3>
             <p className="text-[11px] text-slate-500">
-              Evolución mensual histórica de demostración
+              Fallas registradas durante los últimos seis meses
             </p>
           </div>
           <SimpleBarChart data={monthlyFailuresData} height={160} unit=" fallas" />
@@ -481,18 +490,32 @@ export const KpiAnalyticsView: React.FC = () => {
         </div>
       </div>
 
-      {/* Note about UNAD Degree Project Context in Yarumal */}
-      <div className="bg-slate-50 p-4 rounded-lg border border-slate-200 text-xs text-slate-600 flex items-start gap-3">
-        <Info className="w-4 h-4 text-teal-600 shrink-0 mt-0.5" />
-        <div className="space-y-1">
-          <p className="font-semibold text-slate-800">
-            Conclusión Metodológica del Módulo de Indicadores:
-          </p>
-          <p className="text-slate-600 leading-relaxed">
-            Diferenciar con claridad el <strong>periodo programado</strong> (27.770 h) del <strong>tiempo efectivo de operación</strong> (27.518 h) y del <strong>tiempo de parada</strong> (252 h) garantiza que cálculos como el MTBF y la disponibilidad no sobreestimen la confiabilidad real de los equipos. Todos los valores y fórmulas presentados en este prototipo son de carácter demostrativo para el proyecto de grado.
-          </p>
-        </div>
-      </div>
+      {/* Nota metodológica del módulo de indicadores */}
+<div className="bg-slate-50 p-4 rounded-lg border border-slate-200 text-xs text-slate-600 flex items-start gap-3">
+  <Info className="w-4 h-4 text-teal-600 shrink-0 mt-0.5" />
+
+  <div className="space-y-1">
+    <p className="font-semibold text-slate-800">
+      Consideraciones metodológicas de los indicadores
+    </p>
+
+    <p className="text-slate-600 leading-relaxed">
+      Los indicadores se construyen a partir de los registros
+      disponibles en el sistema de mantenimiento. El MTTR se
+      calcula utilizando únicamente las fallas que cuentan
+      con tiempo de reparación registrado.
+      Las horas acumuladas de operación y parada son datos
+      históricos de los activos y no representan necesariamente
+      un periodo de observación común.
+      Por esta razón, el MTBF y la disponibilidad operacional
+      permanecen pendientes de cálculo hasta disponer de
+      información temporal suficiente y verificable.
+      Los registros utilizados durante la validación académica
+      son datos de prueba y no representan resultados
+      operacionales reales de empresas de Yarumal.
+    </p>
+  </div>
+</div>
     </div>
   );
 };

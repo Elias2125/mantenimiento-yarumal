@@ -1,0 +1,46 @@
+﻿# Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Entornos virtuales
+.venv/
+venv/
+
+# Variables de entorno
+.env
+.env.*
+
+# Permitir plantilla de configuración
+!.env.example
+
+# Django
+db.sqlite3
+staticfiles/
+media/
+
+# Frontend
+node_modules/
+dist/
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+
+# Copias de seguridad y archivos temporales
+*.bak
+*.backup
+*.backup.*
+*.tmp
+*.log
+
+# Archivos locales de desarrollo
+.vscode/
+.idea/
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Archivos de configuración local
+*.local
